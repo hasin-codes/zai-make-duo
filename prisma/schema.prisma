@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ChallengeType {
+  SELECT
+  ASSIST
+}
+
+model Course {
+  id           Int            @id @default(autoincrement())
+  title        String
+  imageSrc     String
+  units        Unit[]
+  UserProgress UserProgress?
+
+  @@map("courses")
+}
+
+model Unit {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  courseId    Int
+  order       Int
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons     Lesson[]
+
+  @@map("units")
+}
+
+model Lesson {
+  id         Int         @id @default(autoincrement())
+  title      String
+  unitId     Int
+  order      Int
+  unit       Unit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  challenges Challenge[]
+
+  @@map("lessons")
+}
+
+model Challenge {
+  id               Int               @id @default(autoincrement())
+  lessonId         Int
+  type             ChallengeType
+  question         String
+  order            Int
+  lesson           Lesson            @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  challengeOptions ChallengeOption[]
+  challengeProgress ChallengeProgress[]
+
+  @@map("challenges")
+}
+
+model ChallengeOption {
+  id          Int       @id @default(autoincrement())
+  challengeId Int
+  text        String
+  correct     Boolean
+  imageSrc    String?
+  audioSrc    String?
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@map("challenge_options")
+}
+
+model ChallengeProgress {
+  id          Int      @id @default(autoincrement())
+  challengeId Int
+  completed   Boolean  @default(false)
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@map("challenge_progress")
+}
+
+model UserProgress {
+  id             Int     @id @default(autoincrement())
+  activeCourseId Int?    @unique
+  hearts         Int     @default(5)
+  points         Int     @default(0)
+  activeCourse   Course? @relation(fields: [activeCourseId], references: [id], onDelete: SetNull)
+
+  @@map("user_progress")
+}

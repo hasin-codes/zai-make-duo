@@ -1,0 +1,530 @@
+## PROMPT 1 — Project Setup + Fonts + shadcn Init
+
+This is a Next.js project with TypeScript, Tailwind, App Router, no `src/` directory. Change the default font in `app/layout.tsx` from Inter to **Fredoka Semibold ** (import from `next/font/google`). Apply it to the `body`. Clear out `app/page.tsx` completely — return a simple placeholder div for now.
+
+Initialize shadcn using the CLI (`npx shadcn@latest init`). Use the **default** style and **slate** base color. Accept all defaults. This sets up `components/ui/`, `lib/utils.ts`, and `tailwind.config.ts` with CSS variables.
+
+Install the shadcn `button` component (`npx shadcn@latest add button`). Then open `components/ui/button.tsx` and extend the `buttonVariants` to have these **10 variants** plus 2 extra sizes:
+
+**Variants:**
+- `default` — white background, subtle slate border, slightly thicker bottom border for a "grounded" pressed feel, soft slate background tint on hover, and on active the bottom border collapses to match the top.
+- `primary`, `secondary`, `danger`, `super` — each uses its own established solid color as the background, a one-shade-deeper version of that color as the border, thick bottom border, slight opacity reduction on hover, bottom border collapses on active.
+- `primaryOutline`, `secondaryOutline`, `dangerOutline`, `superOutline` — white background, the matching color as text, no heavy border, soft slate hover tint only.
+- `ghost` — fully transparent background and border, slate-toned text, soft slate tint on hover only, no border weight at all.
+- `locked` — muted neutral background (think gray-200 range), primary-foreground text, a neutral-toned border, slightly thicker bottom border, collapses on active. This is used for locked lesson buttons.
+
+**Sizes:**
+Add a `rounded` size in addition to the existing ones — this produces a fully circular button (`rounded-full`) with equal padding, used for lesson circle buttons. Keep `sm`, `default`, `lg`, `icon` as they are.
+
+---
+
+## PROMPT 2 — Three-Dot Spinner + MainLayout
+
+**Part A — Spinner**
+
+Create `components/loading-spinner.tsx`. A named or default export. Three dots that pulse in a staggered sequence — each dot slightly delayed from the previous. Small enough to embed inside a button, page center, or section. No external libraries — pure Tailwind animation.
+
+**Part B — MainLayout**
+
+Create `app/(main)/layout.tsx`. This is the shell for all main app pages (learn, courses, shop, leaderboard, quests). It takes `children` as a React node.
+
+Structure: return a fragment. The first child is the `Sidebar` component (we'll build it next — just import it and use it). The second child is a `main` element. On large screens the main has a left padding exactly matching the sidebar's fixed width (256px). On mobile it has top padding to account for a mobile top nav (around 50px). The main is full height. Inside main, wrap children in a full-height `div`. Export as default.
+
+---
+
+## PROMPT 3 — Sidebar Component
+
+Install the shadcn sheet component: `npx shadcn@latest add sheet` — needed for the mobile drawer.
+
+Create `components/sidebar.tsx`. Named export `Sidebar`. The outer wrapper merges a `className` prop using `cn()`. On large screens it's a fixed full-height column, exactly 256px wide, pinned to left and top, with horizontal padding, a right border, and a vertical flex layout. On mobile it's hidden — the mobile trigger lives in the layout, not here.
+
+**Logo area:** A `Link` to `/learn` at the top. Inside, a flex row with the mascot image (`/mascot.svg`, 40×40) and an `h1` app name beside it — very bold, large, wide letter-spacing, using the project's primary green color. Comfortable vertical padding above and below.
+
+**Nav items:** Below the logo, a vertical flex column with a small gap, flex-1 so it grows. Render these four `SidebarItem` components:
+- Learn → `/learn` → `/learn.svg`
+- Leaderboard → `/leaderboard` → `/leaderboard.svg`
+- Quests → `/quests` → `/quests.svg`
+- Shop → `/shop` → `/shop.svg`
+
+**SidebarItem:** Takes `label`, `href`, `iconSrc` as props. Renders as a `Link` wrapping a shadcn `Button` with the `default` variant, full width, left-justified content. Inside the button: an `Image` (32×32) on the left with a small right margin, then the label text. Use `usePathname` to detect the active route and visually highlight the active item — slightly adjust opacity or background for the active state.
+
+**Mobile:** Use the shadcn `Sheet` component. The sidebar accepts a `mobileOpen` and `onMobileClose` prop OR you manage it with a local Zustand store — pick whichever is cleaner. The mobile sheet slides in from the left and renders the same sidebar content. The hamburger trigger is placed in the layout's mobile top nav bar, not inside the sidebar itself. On large screens, no sheet is needed — the sidebar renders inline as fixed.
+
+---
+
+## PROMPT 4 — Zustand Stores
+
+Create a `store/` folder at the project root. Install Zustand: `npm install zustand`. Create three store files, each following the same pattern: a TypeScript type for the state shape, and `create<Type>()` from Zustand returning `{ isOpen, open, close }`.
+
+**`store/use-exit-modal.ts`** — `isOpen` boolean (default false), `open` sets it true, `close` sets it false.
+
+**`store/use-hearts-modal.ts`** — same shape.
+
+**`store/use-practice-modal.ts`** — same shape.
+
+Export each as a named hook (`useExitModal`, `useHeartsModal`, `usePracticeModal`). No default exports. These stores have no dependencies — they're pure Zustand state only.
+
+---
+
+### PROMPT 5 — Prisma + Supabase Setup
+
+Install Prisma: `npm install prisma @prisma/client`. Initialize: `npx prisma init`. This creates `prisma/schema.prisma` and adds `DATABASE_URL` to `.env`. Set your Supabase connection string there.
+
+Replace the contents of `prisma/schema.prisma` with exactly the following structure — do not add any extra fields, do not add `userId` anywhere, do not add `userName` or `userImageSrc`:
+
+**Generator and datasource:**
+- Generator: `prisma-client-js`
+- Datasource: provider `postgresql`, url from `env("DATABASE_URL")`
+
+**Enum:** `ChallengeType` with two values: `SELECT` and `ASSIST`.
+
+**`Course`** — `id` (Int, autoincrement PK), `title` (String), `imageSrc` (String), `units` (Unit array relation), `UserProgress` (optional single UserProgress relation). Map to table `courses`.
+
+**`Unit`** — `id` (Int, autoincrement PK), `title` (String), `description` (String), `courseId` (Int), `order` (Int), `course` (Course relation via `courseId`, cascade delete), `lessons` (Lesson array relation). Map to table `units`.
+
+**`Lesson`** — `id` (Int, autoincrement PK), `title` (String), `unitId` (Int), `order` (Int), `unit` (Unit relation via `unitId`, cascade delete), `challenges` (Challenge array relation). Map to table `lessons`.
+
+**`Challenge`** — `id` (Int, autoincrement PK), `lessonId` (Int), `type` (ChallengeType enum), `question` (String), `order` (Int), `lesson` (Lesson relation via `lessonId`, cascade delete), `challengeOptions` (ChallengeOption array relation), `challengeProgress` (ChallengeProgress array relation). Map to table `challenges`.
+
+**`ChallengeOption`** — `id` (Int, autoincrement PK), `challengeId` (Int), `text` (String), `correct` (Boolean), `imageSrc` (String, optional), `audioSrc` (String, optional), `challenge` (Challenge relation via `challengeId`, cascade delete). Map to table `challenge_options`.
+
+**`ChallengeProgress`** — `id` (Int, autoincrement PK), `challengeId` (Int), `completed` (Boolean, default false), `challenge` (Challenge relation via `challengeId`, cascade delete). Map to table `challenge_progress`.
+
+**`UserProgress`** — `id` (Int, autoincrement PK), `activeCourseId` (Int, optional, `@unique`), `hearts` (Int, default 5), `points` (Int, default 0), `activeCourse` (optional Course relation via `activeCourseId`, `onDelete: SetNull`). Map to table `user_progress`. **No `userId`, no `userName`, no `userImageSrc`.**
+
+After writing the schema, run:
+```bash
+npx prisma generate
+npx prisma db push
+```
+
+`prisma generate` creates the TypeScript client. `prisma db push` syncs the schema to your Supabase database — all tables, columns, relations and constraints are created automatically. You do not need to touch the Supabase dashboard or write any SQL.
+
+Then create `db/client.ts`. Instantiate `PrismaClient` from `@prisma/client` using the Next.js singleton pattern — check `globalThis.prisma` in development to avoid creating multiple instances during hot reload. In production just create a new instance directly. Export the instance as a named export `prisma`. This is the file that every query function and every server action will import from.
+---
+
+## PROMPT 6 — Seed Script
+
+Create `prisma/seed.ts`. Import `PrismaClient` from `@prisma/client`, instantiate it at the top. Write a `main` async function. Call `main()` at the bottom using `.catch` to log errors and `process.exit(1)` on failure, and `.finally` to call `prisma.$disconnect()`.
+
+Inside `main`, first delete all tables in dependency order to avoid FK conflicts: `challengeProgress` → `challengeOption` → `challenge` → `lesson` → `unit` → `userProgress` → `course`. Use `deleteMany({})` for each. Note: use the **Prisma model names** (camelCase singular) not the table names.
+
+Then seed in this exact order using `createMany` with `skipDuplicates: true`:
+
+---
+
+**Courses** — IDs 1–4:
+Spanish (`/flags/es.svg`), Japanese (`/flags/jp.svg`), Italian (`/flags/it.svg`), French (`/flags/fr.svg`).
+
+---
+
+**Units** — IDs 1–8, two per course, each with `id`, `courseId`, `title`, `description`, `order`:
+- 1: courseId 1, "Unit 1 — Basics", "Learn essential Spanish words and phrases", order 1
+- 2: courseId 1, "Unit 2 — Sentences", "Start forming simple Spanish sentences", order 2
+- 3: courseId 2, "Unit 1 — Hiragana & Basics", "Learn foundational Japanese words", order 1
+- 4: courseId 2, "Unit 2 — Daily Life", "Japanese words for everyday situations", order 2
+- 5: courseId 3, "Unit 1 — Basics", "Learn essential Italian words and phrases", order 1
+- 6: courseId 3, "Unit 2 — Food & Places", "Italian vocabulary for food and locations", order 2
+- 7: courseId 4, "Unit 1 — Basics", "Learn essential French words and phrases", order 1
+- 8: courseId 4, "Unit 2 — Conversation", "French phrases for everyday conversation", order 2
+
+---
+
+**Lessons** — IDs 1–40, stored in a `lessons` array then inserted with `createMany`. Five per unit, each with `id`, `unitId`, `title`, `order`:
+
+Unit 1 (Spanish Basics, IDs 1–5): Nouns, Verbs, Greetings, Numbers, Colors
+Unit 2 (Spanish Sentences, IDs 6–10): Present Tense, Past Tense, Questions, Adjectives, Future Tense
+Unit 3 (Japanese Basics, IDs 11–15): Basic Words, Greetings, Numbers, Animals, Food
+Unit 4 (Japanese Daily Life, IDs 16–20): At the Store, Directions, Time, Weather, Family
+Unit 5 (Italian Basics, IDs 21–25): Nouns, Greetings, Numbers, Colors, Animals
+Unit 6 (Italian Food & Places, IDs 26–30): Food, Drinks, At the Restaurant, In the City, Transport
+Unit 7 (French Basics, IDs 31–35): Nouns, Greetings, Numbers, Colors, Animals
+Unit 8 (French Conversation, IDs 36–40): Introductions, At the Café, Directions, Shopping, Time
+
+---
+
+**Challenges and Options** — Build these in two phases in the same block. Use a `challenges` array and a `challengeOptions` array, insert both at the end with `createMany`.
+
+**Phase 1 — Spanish Unit 1 (Challenges 1–15, Options 1–45):** Write these out explicitly as flat arrays. 3 challenges per lesson, 3 options per challenge. All `SELECT` type. For Nouns (lesson 1): "el hombre" (correct, `/man.svg`), "la mujer" (correct for challenge 2, `/woman.svg`), "el niño" (correct for challenge 3, `/robot.svg`) — each challenge has one correct and two distractors drawn from the same three words. For Verbs (lesson 2): comer/correr/hablar. For Greetings (lesson 3): hola/adiós/gracias. For Numbers (lesson 4): uno/dos/tres. For Colors (lesson 5): rojo/azul/verde. All `imageSrc` and `audioSrc` are `null` except the three nouns which reuse `/man.svg`, `/woman.svg`, `/robot.svg`. All option IDs are 1–45 explicitly.
+
+**Phase 2 — Remaining 7 lesson groups (Challenges 16–120, Options 46–360):** Use a `wordBanks` lookup object keyed by `lessonId` — each entry is an array of exactly 3 words for that lesson. Then use a loop to generate challenges and options: for each `challengeId` from 16 to 120, find its lesson from the challenges array, look up the word bank, and create 3 options where `correctIndex = (challenge.order - 1) % 3`. `imageSrc` and `audioSrc` are `null` for all generated options. `optionId` starts at 46 and increments.
+
+The word banks and challenge questions for each language group are:
+
+**Spanish Unit 2 (challenges 16–30, lessons 6–10):**
+- Lesson 6 (Present Tense): como/comes/come — "I eat / you eat / he eats"
+- Lesson 7 (Past Tense): comí/comiste/comió — "I ate / you ate / he ate"
+- Lesson 8 (Questions): ¿Qué?/¿Dónde?/¿Cuándo? — "What / Where / When"
+- Lesson 9 (Adjectives): grande/pequeño/bonito — "big / small / pretty"
+- Lesson 10 (Future Tense): comeré/comerás/comerá — "I will eat / you will eat / he will eat"
+
+**Japanese Unit 1 (challenges 31–45, lessons 11–15):**
+- Lesson 11 (Basic Words): neko/inu/sakana — "cat / dog / fish"
+- Lesson 12 (Greetings): konnichiwa/sayounara/arigatou — "hello / goodbye / thank you"
+- Lesson 13 (Numbers): ichi/ni/san — "one / two / three"
+- Lesson 14 (Animals): tori/ushi/buta — "bird / cow / pig"
+- Lesson 15 (Food): gohan/pan/ramen — "rice / bread / noodles"
+
+**Japanese Unit 2 (challenges 46–60, lessons 16–20):**
+- Lesson 16 (At the Store): mise/kafe/suupaa — "shop / cafe / supermarket"
+- Lesson 17 (Directions): migi/hidari/massugu — "right / left / straight"
+- Lesson 18 (Time): ichi-ji/ni-ji/san-ji — "one o'clock / two o'clock / three o'clock"
+- Lesson 19 (Weather): hare/kumori/ame — "sunny / cloudy / rainy"
+- Lesson 20 (Family): haha/chichi/kyoudai — "mother / father / sibling"
+
+**Italian Unit 1 (challenges 61–75, lessons 21–25):**
+- Lesson 21 (Nouns): l'uomo/la donna/il bambino — "the man / the woman / the child"
+- Lesson 22 (Greetings): ciao/arrivederci/grazie — "hello / goodbye / thank you"
+- Lesson 23 (Numbers): uno/due/tre — "one / two / three"
+- Lesson 24 (Colors): rosso/blu/verde — "red / blue / green"
+- Lesson 25 (Animals): gatto/cane/uccello — "cat / dog / bird"
+
+**Italian Unit 2 (challenges 76–90, lessons 26–30):**
+- Lesson 26 (Food): pizza/pasta/pane — "pizza / pasta / bread"
+- Lesson 27 (Drinks): acqua/vino/caffè — "water / wine / coffee"
+- Lesson 28 (Restaurant): il menu/il cameriere/il conto — "the menu / the waiter / the bill"
+- Lesson 29 (In the City): strada/piazza/chiesa — "street / square / church"
+- Lesson 30 (Transport): treno/autobus/metro — "train / bus / subway"
+
+**French Unit 1 (challenges 91–105, lessons 31–35):**
+- Lesson 31 (Nouns): l'homme/la femme/l'enfant — "the man / the woman / the child"
+- Lesson 32 (Greetings): bonjour/au revoir/merci — "hello / goodbye / thank you"
+- Lesson 33 (Numbers): un/deux/trois — "one / two / three"
+- Lesson 34 (Colors): rouge/bleu/vert — "red / blue / green"
+- Lesson 35 (Animals): chat/chien/oiseau — "cat / dog / bird"
+
+**French Unit 2 (challenges 106–120, lessons 36–40):**
+- Lesson 36 (Introductions): Je m'appelle/Comment t'appelles-tu?/Enchanté — "My name is / What's your name? / Nice to meet you"
+- Lesson 37 (At the Café): café/croissant/baguette — "coffee / croissant / baguette"
+- Lesson 38 (Directions): à droite/à gauche/tout droit — "to the right / to the left / straight ahead"
+- Lesson 39 (Shopping): magasin/marché/boutique — "shop / market / store"
+- Lesson 40 (Time): heure/minute/seconde — "hour / minute / second"
+
+---
+
+After building both arrays, insert challenges first, then all options (merge the Phase 1 explicit array and the Phase 2 generated array before inserting). Log "Seeding completed!" at the end.
+
+In `package.json`, add:
+```json
+"prisma": { "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts" },
+"scripts": { "db:seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts" }
+```
+Install `ts-node` if not present. `npm run db:seed` resets and reseeds everything cleanly every run — 4 courses, 8 units, 40 lessons, 120 challenges, 360 options.
+---
+
+## PROMPT 7 — `db/queries.ts`
+
+Create `db/queries.ts`. Import `prisma` from `./client`. All are named async exports. No auth — no `userId` filtering anywhere.
+
+**`getCourses()`** — `findMany()` on courses, no filters.
+
+**`getUserProgress()`** — `findFirst()` on `userProgress`, include `activeCourse`.
+
+**`getUnits(courseId: number)`** — `findMany` units where `courseId` matches, ordered by `order` asc. Include lessons ordered by `order`, each lesson includes challenges ordered by `order`, each challenge includes `challengeOptions` and `challengeProgress`. After fetch, map and attach a computed `completed: boolean` to each lesson — a lesson is complete only if every one of its challenges has at least one `challengeProgress` entry (`every` check on `.length > 0`).
+
+**`getCourseById(courseId: number)`** — `findUnique` by `id`.
+
+**`getCourseProgress(courseId: number)`** — `findMany` units for the course ordered by `order`, lessons ordered by `order`, each lesson includes its `unit` back-relation and challenges with `challengeProgress`. Flatten all lessons, find the first where at least one challenge has zero `challengeProgress` entries. Return `{ activeLesson: lesson | null, activeLessonId: number | null }`.
+
+**`getLesson(lessonId?: number)`** — if no `lessonId` is passed, first call `getUserProgress()` then `getCourseProgress(userProgress.activeCourseId)` to find the active lesson id, then fetch that lesson. If a `lessonId` is passed, use it directly. Fetch via `findUnique`, include challenges ordered by `order`, each challenge includes `challengeOptions` and `challengeProgress`. Return null if not found. Otherwise spread the lesson and attach `completed: boolean` to each challenge (`challengeProgress.length > 0`).
+
+**`getLessonPercentage(lessonId?: number)`** — calls `getLesson`. Returns 0 if null. Counts completed challenges, divides by total, multiplies by 100, rounds.
+
+**`upsertUserProgress(activeCourseId: number)`** — call `getUserProgress`. If exists, update by `id` setting `activeCourseId`. If not, create with `activeCourseId`.
+
+**`upsertChallengeProgress(challengeId: number, completed: boolean)`** — `findFirst` where `challengeId` matches. If found, update `completed` by `id`. If not, create with both fields.
+
+---
+
+## PROMPT 8 — `constants.ts`
+
+Create `constants.ts` at the project root (or `lib/constants.ts`). No imports, no logic — just two named exports:
+
+- `POINTS_TO_REFILL` — the number of points it costs to refill hearts in the shop. Set it to a reasonable small number for testing (10 is good for dev).
+- `quests` — an array of 5 objects, each with `title` (string like "Earn 20 XP") and `value` (number). Ascending difficulty: 20, 50, 100, 500, 1000.
+
+---
+
+## PROMPT 9 — Wrapper Components + UserProgress + Learn Header
+
+Create these four components. Check `public/` for all images. No hardcoded colors — use Tailwind utilities that match intent.
+
+**`components/feed-wrapper.tsx`** — Named export `FeedWrapper`. Takes `children`. A flex container that grows to fill remaining horizontal space (`flex-1`), positioned at the top, with generous bottom padding.
+
+**`components/sticky-wrapper.tsx`** — Named export `StickyWrapper`. Takes `children`. Completely hidden on mobile. On large screens: a fixed-width column (around 368px), sticky alignment toward the end of the row, small gap from the viewport bottom. Inner container is sticky near the top of the screen, takes up most of viewport height minus a small nav offset, vertical flex column with consistent spacing between items.
+
+**`components/user-progress.tsx`** — Named export `UserProgress`. Props: `activeCourse` (object with `title: string` and `imageSrc: string`), `hearts: number`, `points: number`. **No subscription prop.** Full-width flex row with even spacing. Three sections:
+- Left: `Link` to `/courses` wrapping a `ghost` button showing the active course image (about 32px, rounded with a subtle border).
+- Middle: `Link` to `/shop` wrapping a `ghost` button showing the heart image from public (`/heart.svg`, about 28px) and the count in bold rose-toned text.
+- Right: `Link` to `/shop` wrapping a `ghost` button showing the points image from public (`/points.svg`, about 28px) and the count in bold warm orange-toned text.
+
+**`app/(main)/learn/header.tsx`** — Named export `Header`. Takes `title: string`. A sticky bar pinned to `top-0`, white background, bottom border, bottom padding. On large screens: top padding plus a negative top margin to tuck cleanly under the layout offset — this is critical for the desktop layout to feel seamless. High z-index on large screens. Flex row with space-between and centered items. Left: `Link` to `/courses` with a small ghost button containing an `ArrowLeft` icon (lucide, small, heavier stroke, muted neutral color). Center: bold `h1` with `title`. Right: empty `div` to balance the layout and keep title visually centered.
+
+---
+
+## PROMPT 10 — Modals (Three files in `components/modals/`)
+
+Each modal: `'use client'`, default export. Each uses the **hydration safety pattern** — `const [isClient, setIsClient] = useState(false)` with `useEffect(() => setIsClient(true), [])`. Return `null` until `isClient` is true. Use shadcn `Dialog`, `DialogContent`, `DialogHeader`, `DialogFooter`, `DialogTitle`, `DialogDescription`. All three have `max-w-md` content.
+
+First install the dialog component: `npx shadcn@latest add dialog`.
+
+**`hearts-modal.tsx`** — Uses `useHeartsModal` store and `useRouter`. Image: `/mascot_bad.svg` (80×80), centered. Title: "You ran out of hearts!" Description: encourages visiting the store. Two full-width stacked buttons: `primary` variant "Get Unlimited Hearts" (closes modal + pushes to `/store`), `primaryOutline` "No thanks" (just closes).
+
+**`practice-modal.tsx`** — Uses `usePracticeModal` store. No router. Image: `/heart.svg` (100×100), centered. Title: "Practice lesson". Description: explains practice lessons let you regain hearts and points without losing any. One full-width `primary` button: "I understand" (closes modal).
+
+**`exit-modal.tsx`** — Uses `useExitModal` store and `useRouter`. Image: `/mascot_sad.svg` (80×80), centered. Title: "Wait, don't go!" Description: confirms they're about to leave the lesson. Two full-width stacked buttons: `primary` "Keep learning" (closes modal), `dangerOutline` "End session" (closes modal + pushes to `/learn`).
+
+After creating all three modals, go to `app/(main)/layout.tsx` and render all three modals in the layout so they're globally available on all main pages.
+
+---
+
+## PROMPT 11 — Courses Route
+
+Create `app/(main)/courses/`. Build these four files in order:
+
+**`loading.tsx`** — Full-height full-width centered flex container. A `Loader` icon from lucide-react, spinning, muted foreground color, modest size. Default export.
+
+**`card.tsx`** — Named export `Card`. Props: `title: string`, `id: number`, `imageSrc: string`, `onClick: (id: number) => void`, `disabled?: boolean`, `active?: boolean`. Clickable card, rounded, with a border and a thicker bottom border (same rhythm as button variants). On hover, slight dark tint. When `disabled`: `pointer-events-none`, reduced opacity. Top-right corner: if `active`, a small green rounded badge with a bold white `Check` icon (lucide). Centered: the course image with a soft drop shadow, rounded, light border (roughly 70px tall, wider). Bottom: course title, bold, centered, neutral dark color. Minimum height and width so grid stays consistent. Use `cn()`.
+
+**`list.tsx`** — `'use client'` named export `List`. Props: `courses` (array of Prisma `Course` inferred type — you can use `{ id: number, title: string, imageSrc: string }[]` if the schema type isn't directly importable), `activeCourseId?: number`. Use `useRouter` and `useTransition`. `onClick(id)`: bail if pending. If `id === activeCourseId`, push to `/learn`. Otherwise, `startTransition(() => upsertUserProgress(id).catch(() => toast.error(...)))`. Import `upsertUserProgress` from `@/actions/user-progress`. Grid: 2 columns mobile, auto-fill ~210px minimum on large screens, consistent gap. Map courses → `Card`, pass all props, `disabled={pending}`, `active={course.id === activeCourseId}`.
+
+**`page.tsx`** — Async server component `CoursesPage`. Parallel fetch: `getCourses()` and `getUserProgress()` via `Promise.all`. Max-width wrapper (~912px), centered, horizontal padding. Bold large neutral heading "Language Courses". Below: `List` with `courses` and `activeCourseId={userProgress?.activeCourseId}`. Default export.
+
+---
+
+## PROMPT 12 — `actions/user-progress.ts`
+
+Create `actions/user-progress.ts`. Mark `'use server'` at the top. Import `prisma` from `@/db/client`, `getCourseById` and `getUserProgress` from `@/db/queries`, `revalidatePath` from `next/cache`, `redirect` from `next/navigation`.
+
+Single exported async function `upsertUserProgress(courseId: number)`:
+1. Fetch `getCourseById(courseId)` — if not found, throw "Course not found".
+2. Fetch `getUserProgress()` — if a record exists, `prisma.userProgress.update({ where: { id: existing.id }, data: { activeCourseId: courseId } })`. If not, `prisma.userProgress.create({ data: { activeCourseId: courseId } })`.
+3. `revalidatePath('/courses')` and `revalidatePath('/learn')`.
+4. `redirect('/learn')`.
+
+Wrap in try/catch, rethrow meaningful errors. No auth, no userId, no user fields.
+
+---
+
+## PROMPT 13 — Learn Page (UnitBanner + LessonButton + Unit + LearnPage)
+
+Build these four in the `app/(main)/learn/` folder in order.
+
+**`unit-banner.tsx`** — Named export `UnitBanner`. Props: `title: string`, `description: string`. Full-width rounded card, primary green background, white text. Flex row, space between left and right. Left: stacked `title` (large bold) and `description` (slightly smaller) with a comfortable gap. Right: `Link` to `/lesson` with a `secondary` variant button — desktop-only (`hidden lg:flex`), thicker bottom border, notebook-style icon from lucide on the left of "Continue" text.
+
+**`lesson-button.tsx`** — Named export `LessonButton`. Props: `id: number`, `index: number`, `totalCount: number`, `locked?: boolean`, `current?: boolean`, `percentage: number`. Install `react-circular-progressbar` and import its CSS at the top of this file.
+
+Wave/zigzag positioning: `cycleIndex = index % 8`. Derive `indentationLevel`: cycleIndex maps as 0→0, 1→1, 2→2, 3→1, 4→0, 5→-1, 6→-2, 7→-1. Multiply by 40 for `rightPosition` pixels, applied via inline `style={{ right: rightPosition + 'px' }}`.
+
+States: `isFirst = index === 0`, `isLast = index === totalCount`, `isCompleted = !current && !locked`. Icon: `Check` if completed, `Crown` if isLast, otherwise `Star`. Link href: `/lesson/${id}` if completed, `/lesson` otherwise. If locked: `aria-disabled` on the link and `pointerEvents: 'none'` via inline style.
+
+Top margin via inline style: around 60px for the very first item when not completed, otherwise around 24px.
+
+**If `current`**: render a `102×102` relative container. Inside, above the button: a bouncing "Start" label — white background, green bold uppercase text, rounded, with a small downward CSS triangle at the bottom center (zero-width zero-height div, border trick, positioned absolute). Wrap the button in `CircularProgressbarWithChildren` — path stroke green, trail stroke light gray, value is the percentage (default to 0 if NaN). Inner button: `size="rounded"`, `variant={locked ? 'locked' : 'secondary'}`, fixed `70×70`, `border-b-8`. Icon inside with `cn()`: if locked → neutral-400 fill/text/stroke; otherwise → `fill-primary-foreground text-primary-foreground`; if completed additionally → `fill-none stroke-[4]`.
+
+**If not `current`**: render the button directly (no ring), same icon and variant logic.
+
+**`unit.tsx`** — Named export `Unit`. Props: `id: number`, `order: number`, `title: string`, `description: string`, `lessons` (array — each lesson object extended with `completed: boolean`), `activeLesson` (lesson object merged with its `unit` relation, or undefined), `activeLessonPercentage: number`. Use TypeScript intersection types for these props — don't import from schema directly if it causes issues; inline the shape. Returns a fragment: `UnitBanner` first, then a relative centered flex column. Map lessons — compute `isCurrent = lesson.id === activeLesson?.id`, `isLocked = !lesson.completed && !isCurrent`. Render `LessonButton` with all required props, `totalCount = lessons.length - 1`, `percentage = activeLessonPercentage`.
+
+**`page.tsx` (LearnPage)** — Async server component, default export. Resolve in two stages:
+- Stage 1: `const userProgress = await getUserProgress()`. If missing or has no `activeCourse`, `redirect('/courses')`.
+- Stage 2: parallel `Promise.all([getUnits(userProgress.activeCourseId), getCourseProgress(userProgress.activeCourseId)])`. After resolving, if `courseProgress` is null, `redirect('/courses')`. Then `const lessonPercentage = await getLessonPercentage(courseProgress.activeLessonId ?? undefined)`.
+
+Layout: flex row-reverse, generous gap, horizontal padding. `StickyWrapper` on the right holds `UserProgress` (pass `activeCourse`, `hearts`, `points` — no subscription). `FeedWrapper` on the left holds `Header` (active course title), then maps units each in a bottom-margined `div` rendering `Unit` with all props. Cast `courseProgress.activeLesson` to the appropriate intersection type when passing as `activeLesson`. All queries from `@/db/queries`.
+
+---
+
+## PROMPT 14 — Lesson Route
+
+Build the entire `app/(main)/lesson/` route. **No auth, no subscription prop anywhere in this route.**
+
+**`layout.tsx`** — Takes `children`. Returns a full-height flex-col div wrapping a full-height full-width flex-col inner div. Default export.
+
+**`result-card.tsx`** — Default export. Props: `variant: 'hearts' | 'points'`, `value: number`. Full-width card with rounded border. Hearts → rose color family. Points → orange color family. Structure: a colored rounded-top label bar ("Hearts Left" / "Total XP"), small bold uppercase white text. Below: white rounded section, centered, icon from public (`/heart.svg` or `/points.svg`, ~30px) + numeric value, color matching variant. Use `cn()`.
+
+**`question-bubble.tsx`** — Default export. Props: `question: string`. Flex row with gap. Mascot image (`/mascot.svg`) — larger on desktop (`hidden lg:block`, 60×60), smaller on mobile (`block lg:hidden`, 40×40). Speech bubble div beside it: bordered, rounded, padding, the question text. A small CSS triangle pointer on the left edge (absolute position, zero-size div using border trick, rotated to point left-outward).
+
+**`header.tsx`** — Default export. Props: `hearts: number`, `percentage: number`. **No subscription prop.** Uses `useExitModal` store — call `open` on X click. Full-width row, centered max-width, generous top padding (more on desktop), horizontal padding. Three items with gap: `X` icon (lucide, muted slate, hover fade, cursor-pointer), shadcn `Progress` bar filling the middle, hearts display on the right — heart image from public (~20px) + numeric count in bold rose color. No infinity icon, no subscription check.
+
+**`footer.tsx`** — Default export. Props: `onCheck: () => void`, `status: 'correct' | 'incorrect' | 'unanswered' | 'completed'`, `disabled?: boolean`, `lessonID?: number`. `useKey('Enter', onCheck)` from `react-use`. `useMedia('(max-width: 1024px)')` for mobile size detection. Footer: top bordered bar, taller on desktop, shorter on mobile. Background: soft green on correct, soft rose on incorrect. Inner centered max-width row, space-between. Left: green checkmark icon + "Nicely done!" when correct; rose X-circle icon + "Try again." when incorrect; `default` variant "Practice again" button navigating to `/lesson/${lessonID}` when completed. Right (always): button — `secondary` variant normally, `danger` when incorrect. Text: "Check" / "Next" / "Retry" / "Continue". Disabled when `disabled` prop is true.
+
+**`card.tsx`** — Default export. Props: `id: number`, `image: string | null`, `audio: string | null`, `text: string`, `shortcut: string`, `selected?: boolean`, `onClick: () => void`, `disabled?: boolean`, `status?: 'correct' | 'incorrect' | 'unanswered'`, `type: 'SELECT' | 'ASSIST'`. Use `useAudio({ src: audio || '' })` from `react-use` — play controls on click. Use `useKey(shortcut, handleClick)` from `react-use`. Wrap handler in `useCallback`. If disabled, bail early without playing.
+
+Card base: bordered rounded box, thicker bottom border, hover dark tint, active collapses bottom border. Selected: sky border + sky background. Selected + correct: green border + green background. Selected + incorrect: rose border + rose background. Disabled: no pointer events, no hover. ASSIST type: full width, less padding.
+
+Inside: if image exists, relative aspect-square container (max-height ~80px mobile, ~150px desktop), `Image` with `fill`. Below: flex row between text and shortcut badge. ASSIST type reverses the row (`flex-row-reverse`) with an empty spacer div on one end. Text color shifts with selection status (sky → green → rose). Shortcut badge: small bordered square (20px mobile, 30px desktop), key number, color matching selection status.
+
+**`challenge.tsx`** — Default export. Props: `options` (array of ChallengeOption — shape: `{ id, text, imageSrc, audioSrc, correct }`), `onSelect: (id: number) => void`, `status: 'correct' | 'incorrect' | 'unanswered'`, `selectedOption?: number`, `disabled?: boolean`, `type: 'SELECT' | 'ASSIST'`. Grid container: 1 column for ASSIST, 2 columns mobile + auto-fit desktop for SELECT. Maps options → `Card`. Shortcut is `String(index + 1)`. `selected={selectedOption === option.id}`. **Important field mapping:** pass `option.imageSrc` as `image` prop and `option.audioSrc` as `audio` prop to Card (the Card component uses `image` and `audio` as its prop names, while the DB uses `imageSrc` and `audioSrc`).
+
+**`quiz.tsx`** — `'use client'`, default export. Props: `initialPercentage: number`, `initialHearts: number`, `initialLessonID: number`, `initialLessonChallenges` (array — each challenge has `id`, `type`, `question`, `completed: boolean`, `challengeOptions: { id, text, imageSrc, audioSrc, correct }[]`). **No subscription prop.**
+
+Zustand: destructure `open` as `openHeartsModal` from `useHeartsModal()`, `open` as `openPracticeModal` from `usePracticeModal()`. On mount via `useMount` from `react-use`: if `initialPercentage === 100` call `openPracticeModal()`.
+
+State:
+- `hearts` — init from prop
+- `percentage` — init: `initialPercentage === 100 ? 0 : initialPercentage`
+- `challenges` — from prop (useState)
+- `activeIndex` — computed init: find first index where `!challenge.completed`, fallback to 0
+- `selectedOption: number | undefined` — undefined
+- `status: 'correct' | 'incorrect' | 'unanswered'` — `'unanswered'`
+
+Audio via `useAudio` from `react-use`: `/finish.mp3` (autoPlay: true), `/correct.wav`, `/incorrect.wav` — destructure controls for correct and incorrect. `useWindowSize` from `react-use` for confetti dimensions. `useTransition` for server action calls.
+
+Derived: `const challenge = challenges[activeIndex]`, `const options = challenge?.challengeOptions ?? []`.
+
+`onNext`: `setActiveIndex(i => i + 1)`.
+`onSelect(id)`: only if `status === 'unanswered'`, set `selectedOption`.
+`onContinue`:
+- If no `selectedOption`: return early.
+- If `status === 'incorrect'`: reset status to `'unanswered'`, clear selectedOption.
+- If `status === 'correct'`: call `onNext()`, reset status, clear selectedOption.
+- Otherwise (unanswered + selection exists): find `correctOption = options.find(o => o.correct)`. If `selectedOption === correctOption.id`: call `upsertChallengeProgress(challenge.id)` in a transition. On resolved response: if `response?.error === 'hearts'`, call `openHeartsModal()` and return. Otherwise play correct audio, set status `'correct'`, increment percentage by `100 / challenges.length`, and if `initialPercentage === 100` (practice mode) increment hearts capped at 5. Catch with `toast.error`. If wrong option: call `reduceHearts(challenge.id)` in a transition. On response: if `response?.error === 'hearts'`, call `openHeartsModal()` and return. Otherwise play incorrect audio, set status `'incorrect'`, if no error decrement hearts floored at 0. Catch with `toast.error`.
+
+**Finished screen** (when `challenge` is `undefined`): render `{finishAudio}`. Full-screen `Confetti` (from `react-confetti` — install it) with `width`, `height`, `recycle={false}`, `numberOfPieces={500}`, `tweenDuration={10000}`. Centered column: finish image (`/finish.svg`) — 100×100 on desktop (`hidden lg:block`), 50×50 on mobile (`block lg:hidden`). Heading "Great job! You've completed the lesson." Two `ResultCard`s side by side: points variant with `challenges.length * 10`, hearts variant with current hearts count. `Footer` with `status="completed"`, `lessonID={lessonID}`, `onCheck={() => router.push('/learn')}`.
+
+**Active challenge screen**: title = `"Select the correct meaning"` if ASSIST type, else `challenge.question`. Render `Header` (hearts, percentage — no subscription). Flex-1 content area, centered, max-width column (min-height ~350px and width ~600px on desktop, full width with horizontal padding on mobile): bold `h1` title (centered mobile, start-aligned desktop). Below: if ASSIST render `QuestionBubble` above `Challenge`. `Footer` with `disabled={pending || !selectedOption}`, current status, `onContinue` as onCheck.
+
+Import `upsertChallengeProgress` from `@/actions/challenge-progress`. Import `reduceHearts` from `@/actions/reduce-hearts`.
+
+**`page.tsx`** (default, no ID) — Async server component. `const [lesson, userProgress] = await Promise.all([getLesson(), getUserProgress()])`. If either missing, `redirect('/learn')`. `const initialPercentage = (lesson.challenges.filter(c => c.completed).length / lesson.challenges.length) * 100`. Render `Quiz` with all props, no subscription. Default export.
+
+**`[lessonId]/page.tsx`** — Async server component. `params: { lessonId: number }`. `const [lesson, userProgress] = await Promise.all([getLesson(params.lessonId), getUserProgress()])`. Same guard and percentage calc. Same `Quiz` render. Default export.
+
+---
+
+## PROMPT 15 — `actions/challenge-progress.ts` + `actions/reduce-hearts.ts`
+
+**`actions/challenge-progress.ts`** — `'use server'`. Import `prisma` from `@/db/client`, `getUserProgress` from `@/db/queries`, `revalidatePath` from `next/cache`.
+
+Export async `upsertChallengeProgress(challengeId: number)`:
+1. `getUserProgress()` — if none, throw "User progress not found".
+2. `prisma.challenge.findFirst({ where: { id: challengeId } })` — if none, throw "Challenge not found". Store `lessonId` from the result.
+3. `prisma.challengeProgress.findFirst({ where: { challengeId } })` — if found, `isPractice = true`.
+4. If `currentUserProgress.hearts === 0` AND NOT `isPractice` → return `{ error: 'hearts' }`.
+5. If `isPractice`: update that challengeProgress setting `completed: true` by its id. Update userProgress by its id: `hearts: Math.min(hearts + 1, 5)`, `points: points + 10`. Revalidate `/learn`, `/lesson`, `/quests`, `/leaderboard`, `/lesson/${lessonId}`. Return (no value).
+6. If NOT practice: create new challengeProgress `{ challengeId, completed: true }`. Update userProgress by its id: `points: points + 10` only. Revalidate same five paths.
+
+**`actions/reduce-hearts.ts`** — `'use server'`. Same imports.
+
+Export async `reduceHearts(challengeId: number)`:
+1. `getUserProgress()` — if none, throw.
+2. `prisma.challenge.findFirst({ where: { id: challengeId } })` — if none, throw.
+3. `prisma.challengeProgress.findFirst({ where: { challengeId } })` — if found (existing progress means it's practice) → return `{ error: 'practice' }`.
+4. If `currentUserProgress.hearts === 0` → return `{ error: 'hearts' }`.
+5. Update userProgress by id: `hearts: Math.max(hearts - 1, 0)`. Revalidate `/learn`, `/lesson`, `/quests`, `/leaderboard`. Return (no value).
+
+---
+
+## PROMPT 16 — Shop Page + `actions/refill-hearts.ts`
+
+**`actions/refill-hearts.ts`** — `'use server'`. Import `prisma`, `getUserProgress` from `@/db/queries`, `POINTS_TO_REFILL` from `@/constants`, `revalidatePath` from `next/cache`.
+
+Export async `refillHearts()`:
+1. `getUserProgress()` — if none, throw.
+2. If `userProgress.hearts >= 5` → return `{ error: 'hearts' }`.
+3. If `userProgress.points < POINTS_TO_REFILL` → return `{ error: 'points' }`.
+4. Update userProgress by id: `hearts: hearts + 1`, `points: points - POINTS_TO_REFILL`.
+5. Revalidate `/shop`, `/learn`, `/quests`, `/leaderboard`.
+
+**`app/(main)/shop/items.tsx`** — `'use client'` named export `Items`. Props: `hearts: number`, `points: number`. Uses `useTransition` and `toast` from `sonner`. Install `sonner` if not present and add `<Toaster />` to the root layout.
+
+Renders an unordered list with one item: a flex row with a generous border top. Left: heart image from public (`/heart.svg`, ~60px). Middle: a div with "Refill hearts" heading (bold, large on desktop). Right: a button. Button is disabled if `hearts >= 5` OR `points < POINTS_TO_REFILL`. If hearts are full, button text shows "Full". Otherwise, button shows a small flex row with the points icon (`/points.svg`, ~20px) and the `POINTS_TO_REFILL` count as cost. On click: `startTransition(() => refillHearts().then(res => { if (res?.error === 'hearts') toast.error('Hearts are already full'); else if (res?.error === 'points') toast.error('Not enough points'); }).catch(() => toast.error('Something went wrong')))`. Import `refillHearts` from `@/actions/refill-hearts`. Import `POINTS_TO_REFILL` from `@/constants`.
+
+**`app/(main)/shop/page.tsx`** — Async server component, default export. Fetch `getUserProgress()`. Redirect to `/courses` if missing or no `activeCourse`. Page layout: same flex row-reverse with `StickyWrapper` + `UserProgress` on the right (pass `activeCourse`, `hearts`, `points`), `FeedWrapper` on the left. Feed content: centered column, shop image (`/shop.svg`, ~90px), bold heading "Shop", muted paragraph "Spend your points on cool stuff", then `Items` component with `hearts={userProgress.hearts}` and `points={userProgress.points}`.
+
+---
+
+## PROMPT 17 — Leaderboard + Quests Pages
+
+**Add to `db/queries.ts`:**
+
+`getTopTenUsers()` — `prisma.userProgress.findMany({ orderBy: { points: 'desc' }, take: 10 })`. Return those rows. Since our schema has no `userName` or `userImageSrc`, just use whatever fields exist — `id` and `points` at minimum.
+
+**`app/(main)/leaderboard/page.tsx`** — Async server component, default export. Parallel fetch: `getUserProgress()` and `getTopTenUsers()`. Redirect to `/courses` if `userProgress` missing or no `activeCourse`. Layout: same flex row-reverse, `StickyWrapper` + `UserProgress` right, `FeedWrapper` left. Feed: centered column with leaderboard image (`/leaderboard.svg`, ~90px), bold heading "Leaderboard", muted paragraph "See where you stand among other learners". Below: a list — map top 10 users, each as a flex row with: rank number (index + 1), user info (their id or points as identifier), and their points displayed prominently. Highlight the current user's row if `user.id === userProgress.id`. Separator between rows.
+
+**`app/(main)/quests/page.tsx`** — Async server component, default export. Fetch `getUserProgress()`. Redirect to `/courses` if needed. Same layout pattern. Feed: quests image (`/quests.svg`, ~90px), heading "Quests", muted paragraph "Complete quests by earning points". Below: an unordered list — map over the `quests` array imported from `@/constants`. For each quest: `const progress = Math.min((userProgress.points / quest.value) * 100, 100)`. List item is a flex row: points image (`/points.svg`, ~60px), a flex column with quest title (bold, large) and a thin shadcn `Progress` bar with the computed value. Add `npx shadcn@latest add progress` if not already installed.
+
+---
+
+## PROMPT 18 — Promo Component + Reusable Quests Sidebar Widget + Wire Up
+
+**`components/promo.tsx`** — Named export `Promo`. No props. A bordered rounded card with internal padding and vertical spacing. Inside: a flex row with a small "unlimited" icon (`/unlimited.svg`, ~26×26) and a bold `h3` "Upgrade to Pro". Below: a muted paragraph "Get unlimited hearts and more!". Below: a full-width `super` variant button "Upgrade today" — wrap it in a `Link` to `/shop` using the `asChild` prop on the button so the link works correctly. This component needs no client marking — it's static.
+
+**`components/quests.tsx`** — Named export `Quests`. Props: `points: number`. Import `quests` from `@/constants`. Import `Progress` from `@/components/ui/progress`. A bordered rounded card. Top row: bold `h3` "Quests" on the left, `Link` to `/quests` with a small `primaryOutline` button "View all" on the right — full width row, items centered, space between. Below: a `ul` — map over quests. For each: `const progress = Math.min((points / quest.value) * 100, 100)`. List item flex row: points image (`/points.svg`, ~40px), a column with quest title and a thin `Progress` bar. Consistent vertical spacing between items.
+
+**Wire up to all main pages:** In each of these pages — `app/(main)/learn/page.tsx`, `app/(main)/shop/page.tsx`, `app/(main)/leaderboard/page.tsx`, `app/(main)/quests/page.tsx` — add both `<Promo />` and `<Quests points={userProgress.points} />` inside the `StickyWrapper`, below the `UserProgress` component.
+
+---
+
+## FINAL PROMPT — Validation & Wiring Check
+
+Go through this checklist and fix anything missing or broken. Do not skip items — hallucination most often happens at the wiring stage.
+
+**Stores:**
+- All three Zustand stores exist in `store/` with `{ isOpen: boolean, open: () => void, close: () => void }`.
+
+**Modals:**
+- All three modals exist in `components/modals/`.
+- All three are rendered inside `app/(main)/layout.tsx`.
+- `useExitModal().open` is wired to the X button in `app/(main)/lesson/header.tsx`.
+- `useHeartsModal().open` is called in `quiz.tsx` when `response?.error === 'hearts'`.
+- `usePracticeModal().open` is called in `quiz.tsx` on mount when `initialPercentage === 100`.
+
+**Button variants:**
+- `locked` variant exists in `components/ui/button.tsx`.
+- `rounded` size exists in `components/ui/button.tsx`.
+- All 10 variants present: default, primary, secondary, danger, super, primaryOutline, secondaryOutline, dangerOutline, superOutline, ghost.
+
+**Field name consistency in lesson/challenge.tsx:**
+- `option.imageSrc` is passed as `image` prop to Card.
+- `option.audioSrc` is passed as `audio` prop to Card.
+- Card's own props are named `image` and `audio` — not `imageSrc`/`audioSrc`.
+
+**`getLesson()` no-arg case:**
+- Calling `getLesson()` with no arguments from `app/(main)/lesson/page.tsx` must work — the function resolves the active lesson internally via `getUserProgress` + `getCourseProgress`. Confirm this path works end-to-end.
+
+**Learn page data flow:**
+- `getUnits(activeCourseId)` is called with the actual course ID — not called without args.
+- `getCourseProgress(activeCourseId)` is called with the actual course ID.
+- `getLessonPercentage(activeLessonId)` is called with the active lesson ID from courseProgress.
+
+**Actions import check:**
+- `quiz.tsx` imports `upsertChallengeProgress` from `@/actions/challenge-progress` ✓
+- `quiz.tsx` imports `reduceHearts` from `@/actions/reduce-hearts` ✓
+- `shop/items.tsx` imports `refillHearts` from `@/actions/refill-hearts` ✓
+- `courses/list.tsx` imports `upsertUserProgress` from `@/actions/user-progress` ✓
+
+**constants.ts:**
+- `POINTS_TO_REFILL` exported ✓
+- `quests` array exported ✓
+- Both imported in `shop/items.tsx` and `quests/page.tsx` ✓
+
+**No auth/subscription artifacts:**
+Grep the entire codebase for `clerk`, `auth()`, `currentUser`, `userId`, `userSubscription`, `isActive`, `hasActiveSubscription`, `getUserSubscription`. There must be zero results. Remove anything found.
+
+**No `userName` or `userImageSrc` in Prisma schema:**
+If any query or component references `userName` or `userImageSrc` on `UserProgress` and those fields don't exist in the schema — remove them. The leaderboard shows only what the schema actually has.
+
+**Mobile sidebar wiring:**
+- A hamburger/menu icon exists in the mobile top nav area of the main layout.
+- Clicking it opens the Sheet sidebar.
+- On desktop, the sheet is never shown — sidebar is always visible as a fixed column.
+
+**Confetti and audio packages:**
+- `react-confetti` is installed (`npm install react-confetti`).
+- `react-use` is installed (`npm install react-use`).
+- `react-circular-progressbar` is installed.
+- `sonner` is installed and `<Toaster />` is in the root layout.
+
+**Final smoke test:**
+Run `npm run dev`. Walk through this flow:
+1. Visit `/` — redirects or shows placeholder. Visit `/courses` — see the course grid.
+2. Click a course — triggers `upsertUserProgress` → redirects to `/learn`.
+3. `/learn` shows units with lesson buttons — first button is active with the "Start" label and progress ring.
+4. Click the lesson — goes to `/lesson` — quiz loads with the first challenge.
+5. Select a correct answer — points increase, status goes correct, "Next" button appears.
+6. Select a wrong answer — hearts decrease, status goes incorrect, "Retry" appears.
+7. Complete all challenges — confetti fires, finish screen shows result cards.
+8. Navigate to `/shop` — refill hearts button visible, correctly disabled when full or not enough points.
+9. Navigate to `/quests` — progress bars fill based on current points.
+10. Navigate to `/leaderboard` — top users listed by points.
